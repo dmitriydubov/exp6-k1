@@ -2,6 +2,8 @@ package com.example.billing.adapter.web;
 
 import com.example.billing.adapter.web.ApiViews.ErrorView;
 import com.example.billing.application.BillingException;
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -10,7 +12,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /**
- * Translates domain and request-binding failures into structured JSON error payloads.
+ * Translates domain, request-binding and transient database failures into structured JSON error payloads.
  */
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -30,9 +32,15 @@ public class ApiExceptionHandler {
         return ResponseEntity.badRequest().body(new ErrorView("VALIDATION", ex.getParameterName()));
     }
 
+    @ExceptionHandler({ConcurrencyFailureException.class, QueryTimeoutException.class})
+    public ResponseEntity<ErrorView> handleTransientDatabaseFailure() {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorView("CONCURRENT_MODIFICATION", "transaction"));
+    }
+
     private static HttpStatus mapStatus(BillingException.Kind kind) {
         return switch (kind) {
             case INVALID -> HttpStatus.BAD_REQUEST;
+            case UNAUTHORIZED -> HttpStatus.UNAUTHORIZED;
             case NOT_FOUND -> HttpStatus.NOT_FOUND;
             case CONFLICT -> HttpStatus.CONFLICT;
             case UNPROCESSABLE -> HttpStatus.UNPROCESSABLE_CONTENT;

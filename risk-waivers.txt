@@ -1,0 +1,6 @@
+risk-volume src/main/java/com/example/billing/application/PaymentRepository.java:18 # API отдаёт все платежи счёта без страниц; у счёта единицы платежей, новый появляется только после отказа прежнего
+risk-volume src/main/java/com/example/billing/application/RefundRepository.java:16 # API отдаёт все возвраты платежа без страниц; число возвратов растёт только по запросам клиента, сумма успешных и ожидающих ограничена суммой платежа
+risk-volume src/main/java/com/example/billing/application/PaymentRepository.java:20 # запрос с LIMIT :limit, сверка передаёт 100
+risk-volume src/main/java/com/example/billing/application/RefundRepository.java:20 # запрос с LIMIT :limit, сверка передаёт 100
+risk-volume src/main/java/com/example/billing/application/OutboxRepository.java:12 # запрос с LIMIT :limit, публикация передаёт 100
+risk-volume src/main/java/com/example/billing/application/OutboxRelay.java:publishPending # одна партия не больше 100 событий за прогон: по событию одна передача порту и одно условное обновление

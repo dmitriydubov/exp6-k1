@@ -1,5 +1,7 @@
 package com.example.billing.adapter.persistence;
 
+import com.example.billing.domain.Money;
+import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -15,7 +17,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * Shared parameter-binding, row insertion, duplicate-key handling, and UTC timestamp helpers for JDBC repositories.
+ * Shared parameter-binding, row insertion, duplicate-key handling, money and UTC timestamp helpers for JDBC repositories.
  */
 final class JdbcRepositorySupport {
 
@@ -45,6 +47,12 @@ final class JdbcRepositorySupport {
         jdbc.sql(sql).params(Arrays.asList(values)).update();
     }
 
+    static void insertValues(JdbcClient jdbc, String table, Map<String, Object> columnValues) {
+        String columns = String.join(", ", columnValues.keySet());
+        String placeholders = columnValues.keySet().stream().map(column -> ":" + column).collect(Collectors.joining(", "));
+        execute(jdbc, "INSERT INTO " + table + " (" + columns + ") VALUES (" + placeholders + ")", columnValues);
+    }
+
     static boolean tryInsertRow(JdbcClient jdbc, String table, String columnsCsv, Object... values) {
         try {
             insertRow(jdbc, table, columnsCsv, values);
@@ -64,6 +72,14 @@ final class JdbcRepositorySupport {
 
     static OffsetDateTime toUtc(Instant instant) {
         return instant == null ? null : OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
+    }
+
+    static BigDecimal decimal(Money money) {
+        return money.asBigDecimal();
+    }
+
+    static Money readMoney(ResultSet rs, String column) throws SQLException {
+        return Money.ofDecimal(rs.getBigDecimal(column));
     }
 
     static Instant readInstant(ResultSet rs, String column) throws SQLException {
