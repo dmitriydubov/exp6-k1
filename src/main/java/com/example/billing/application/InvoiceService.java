@@ -17,7 +17,8 @@ import java.util.Optional;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Closes billing periods and settles or voids invoices.
+ * Closes billing periods and settles or voids invoices; manual settlement and voiding are refused while a payment is in
+ * progress.
  */
 public class InvoiceService {
 
@@ -25,6 +26,7 @@ public class InvoiceService {
     private static final String ENTITY_SUBSCRIPTION = "SUBSCRIPTION";
 
     private final InvoiceRepository invoices;
+    private final PendingPaymentQuery pendingPayments;
     private final SubscriptionRepository subscriptions;
     private final AccountService accounts;
     private final PlanService plans;
@@ -35,6 +37,7 @@ public class InvoiceService {
 
     public InvoiceService(
             InvoiceRepository invoices,
+            PendingPaymentQuery pendingPayments,
             SubscriptionRepository subscriptions,
             AccountService accounts,
             PlanService plans,
@@ -44,6 +47,7 @@ public class InvoiceService {
             Clock clock
     ) {
         this.invoices = invoices;
+        this.pendingPayments = pendingPayments;
         this.subscriptions = subscriptions;
         this.accounts = accounts;
         this.plans = plans;
@@ -125,10 +129,10 @@ public class InvoiceService {
     }
 
     private Invoice requireOpenInvoice(String rawInvoiceId) {
-        Invoice current = getById(rawInvoiceId);
-        if (current.status() != InvoiceStatus.OPEN) {
-            throw BillingException.unprocessable("INVOICE_NOT_OPEN", current.status().name());
-        }
+        String id = InputValidator.requireKey(rawInvoiceId, "invoiceId");
+        Invoice current = invoices.lockById(id).orElseThrow(() -> BillingException.notFound(id));
+        InvoiceGuard.requireOpen(current);
+        InvoiceGuard.requireNoPendingPayment(pendingPayments, id);
         return current;
     }
 }

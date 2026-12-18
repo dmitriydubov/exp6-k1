@@ -7,6 +7,7 @@ import com.example.billing.application.AuditService;
 import com.example.billing.application.IdGenerator;
 import com.example.billing.application.InvoiceRepository;
 import com.example.billing.application.InvoiceService;
+import com.example.billing.application.PendingPaymentQuery;
 import com.example.billing.application.PlanRepository;
 import com.example.billing.application.PlanService;
 import com.example.billing.application.SubscriptionRepository;
@@ -25,17 +26,20 @@ public class ServiceConfiguration {
 
     private final SubscriptionRepository subscriptions;
     private final InvoiceRepository invoices;
+    private final PendingPaymentQuery pendingPayments;
     private final IdGenerator ids;
     private final Clock clock;
 
     public ServiceConfiguration(
             SubscriptionRepository subscriptions,
             InvoiceRepository invoices,
+            PendingPaymentQuery pendingPayments,
             IdGenerator ids,
             Clock clock
     ) {
         this.subscriptions = subscriptions;
         this.invoices = invoices;
+        this.pendingPayments = pendingPayments;
         this.ids = ids;
         this.clock = clock;
     }
@@ -90,6 +94,7 @@ public class ServiceConfiguration {
     ) {
         return new InvoiceService(
                 invoices,
+                pendingPayments,
                 subscriptions,
                 accountService,
                 planService,
