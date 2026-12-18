@@ -22,12 +22,20 @@ abstract class JdbcPendingRecordRepository<T, C> {
     private final String table;
     private final String select;
     private final String parentColumn;
+    private final OrderedQueries ordered;
 
-    JdbcPendingRecordRepository(JdbcClient jdbc, String table, String columns, String parentColumn) {
+    /**
+     * Queries whose rows come back in {@code seq} order: the children of one parent and a batch of stuck records.
+     */
+    record OrderedQueries(String byParent, String stuckPending) {
+    }
+
+    JdbcPendingRecordRepository(JdbcClient jdbc, String table, String columns, String parentColumn, OrderedQueries ordered) {
         this.jdbc = jdbc;
         this.table = table;
         this.select = "SELECT " + columns + " FROM " + table + " WHERE ";
         this.parentColumn = parentColumn;
+        this.ordered = ordered;
     }
 
     public Optional<T> findById(String id) {
@@ -40,8 +48,7 @@ abstract class JdbcPendingRecordRepository<T, C> {
     }
 
     public List<T> findStuckPending(Instant createdAtOrBefore, int limit) {
-        String condition = "status = 'PENDING' AND created_at <= :cutoff ORDER BY seq ASC LIMIT :limit";
-        return JdbcRepositorySupport.queryList(jdbc, select + condition, JdbcRepositorySupport.params(
+        return JdbcRepositorySupport.queryList(jdbc, ordered.stuckPending(), JdbcRepositorySupport.params(
                 "cutoff", JdbcRepositorySupport.toUtc(createdAtOrBefore), "limit", limit), this::map);
     }
 
@@ -66,8 +73,7 @@ abstract class JdbcPendingRecordRepository<T, C> {
     protected abstract T map(ResultSet rs) throws SQLException;
 
     protected List<T> listByParent(String parentId) {
-        String condition = parentColumn + " = :parent ORDER BY seq ASC";
-        return JdbcRepositorySupport.queryList(jdbc, select + condition, Map.of("parent", parentId), this::map);
+        return JdbcRepositorySupport.queryList(jdbc, ordered.byParent(), Map.of("parent", parentId), this::map);
     }
 
     protected Optional<T> one(String condition, Map<String, Object> params) {

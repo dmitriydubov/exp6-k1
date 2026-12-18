@@ -1,0 +1,6 @@
+risk-volume src/main/java/com/example/billing/application/PaymentRepository.java:findByInvoice # API отдаёт все платежи счёта без страниц; у счёта единицы платежей, новый появляется только после отказа прежнего
+risk-volume src/main/java/com/example/billing/application/RefundRepository.java:findByPayment # API отдаёт все возвраты платежа без страниц; их сумма ограничена суммой платежа, на платёж единицы возвратов
+risk-volume src/main/java/com/example/billing/application/PaymentRepository.java:findStuckPending # запрос с LIMIT :limit, сверка передаёт 100
+risk-volume src/main/java/com/example/billing/application/RefundRepository.java:findStuckPending # запрос с LIMIT :limit, сверка передаёт 100
+risk-volume src/main/java/com/example/billing/application/OutboxRepository.java:findUnpublished # запрос с LIMIT :limit, публикация передаёт 100
+risk-volume src/main/java/com/example/billing/application/OutboxRelay.java:publishPending # одна партия не больше 100 событий за прогон: по событию одна передача порту и одно условное обновление

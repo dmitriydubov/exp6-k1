@@ -20,8 +20,12 @@ public class JdbcRefundRepository extends JdbcPendingRecordRepository<Refund, Re
     private static final String COLUMNS = "id, payment_id, idempotency_key, amount, status, gateway_refund_id, "
             + "failure_reason, created_at, updated_at";
 
+    private static final OrderedQueries ORDERED = new OrderedQueries(
+            "SELECT " + COLUMNS + " FROM refunds WHERE payment_id = :parent ORDER BY seq ASC",
+            "SELECT " + COLUMNS + " FROM refunds WHERE status = 'PENDING' AND created_at <= :cutoff ORDER BY seq ASC LIMIT :limit");
+
     public JdbcRefundRepository(JdbcClient jdbc) {
-        super(jdbc, "refunds", COLUMNS, "payment_id");
+        super(jdbc, "refunds", COLUMNS, "payment_id", ORDERED);
     }
 
     @Override

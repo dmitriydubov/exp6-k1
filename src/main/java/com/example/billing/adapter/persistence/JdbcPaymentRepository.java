@@ -20,8 +20,12 @@ public class JdbcPaymentRepository extends JdbcPendingRecordRepository<Payment, 
     private static final String COLUMNS = "id, invoice_id, account_id, idempotency_key, amount, refunded_amount, status, "
             + "charge_id, failure_reason, attempts, created_at, updated_at";
 
+    private static final OrderedQueries ORDERED = new OrderedQueries(
+            "SELECT " + COLUMNS + " FROM payments WHERE invoice_id = :parent ORDER BY seq ASC",
+            "SELECT " + COLUMNS + " FROM payments WHERE status = 'PENDING' AND created_at <= :cutoff ORDER BY seq ASC LIMIT :limit");
+
     public JdbcPaymentRepository(JdbcClient jdbc) {
-        super(jdbc, "payments", COLUMNS, "invoice_id");
+        super(jdbc, "payments", COLUMNS, "invoice_id", ORDERED);
     }
 
     @Override
