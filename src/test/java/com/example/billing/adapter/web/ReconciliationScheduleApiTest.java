@@ -8,9 +8,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.example.billing.adapter.gateway.GatewayStub.Answer;
 import java.time.Duration;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.config.IntervalTask;
+import org.springframework.scheduling.config.ScheduledTaskHolder;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.TestPropertySource;
 
@@ -22,9 +26,15 @@ import org.springframework.test.context.TestPropertySource;
 })
 class ReconciliationScheduleApiTest extends PaymentApiTestSupport {
 
+    @Autowired
+    List<ScheduledTaskHolder> schedulers;
+
     @Test
     @DisplayName("AC-22: the background reconciliation closes a stuck payment without a call to /reconcile")
     void backgroundRunClosesStuckPayment() {
+        IntervalTask task = ScheduledJobs.task(schedulers, "ReconciliationJob.run");
+        assertEquals(List.of(Duration.ofMillis(200), Duration.ofMillis(200)),
+                List.of(task.getInitialDelayDuration(), task.getIntervalDuration()));
         GATEWAY.enqueue(CHARGES, Answer.status(503), Answer.status(503), Answer.status(503));
         String paymentId = api.pay(api.openInvoice("org-a").id(), "pay-1").text("id");
         GATEWAY.answerAlways(CHARGE_STATUS, Answer.of(200, chargeBody("ch_7", "SUCCEEDED", null)));

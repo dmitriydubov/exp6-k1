@@ -122,6 +122,23 @@ class RefundServiceTest {
     }
 
     @Test
+    @Tag("risk-time")
+    @DisplayName("AC-24: a refund left PENDING by transient failures is not rewritten while time passes between the calls")
+    void pendingRefundIsNotRewritten() {
+        PaymentTestFixture fx = new PaymentTestFixture();
+        Payment payment = fx.succeededPayment("org-a");
+        fx.gateway.refundsAlwaysReply(ScriptedGateway.transientFailure());
+        fx.pause.whileWaiting(() -> fx.setNow(fx.billing.clock.instant().plusSeconds(1)));
+
+        Refund pending = fx.refund(payment.id(), "ref-1", "30.00").refund();
+
+        assertEquals(RefundStatus.PENDING, pending.status());
+        assertEquals(T0, pending.updatedAt());
+        assertEquals(T0, fx.refunds.findById(pending.id()).orElseThrow().updatedAt());
+        assertEquals(T0.plusSeconds(2), fx.billing.clock.instant());
+    }
+
+    @Test
     @Tag("risk-replay")
     @DisplayName("AC-25: a repeated refund key with the same amount is replayed, another amount is 409")
     void replaysRefundByKey() {

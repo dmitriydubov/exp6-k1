@@ -19,10 +19,16 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.config.IntervalTask;
+import org.springframework.scheduling.config.ScheduledTaskHolder;
 import tools.jackson.databind.JsonNode;
 
 @Tag("risk-time")
 class ReconciliationApiTest extends PaymentApiTestSupport {
+
+    @Autowired
+    List<ScheduledTaskHolder> schedulers;
 
     private static final Instant THRESHOLD = Instant.parse("2027-03-10T12:15:00Z");
 
@@ -106,13 +112,14 @@ class ReconciliationApiTest extends PaymentApiTestSupport {
     }
 
     @Test
-    @DisplayName("AC-22: with reconcile-interval PT1H no background status query happens during the test")
-    void noBackgroundRunBeforeInterval() throws InterruptedException {
+    @DisplayName("AC-22: with reconcile-interval PT1H the background run is scheduled one interval after start, then every hour")
+    void firstBackgroundRunWaitsOneInterval() {
+        IntervalTask task = ScheduledJobs.task(schedulers, "ReconciliationJob.run");
+
+        assertEquals(Duration.ofHours(1), task.getInitialDelayDuration());
+        assertEquals(Duration.ofHours(1), task.getIntervalDuration());
         stuckPayment("org-a");
         clock.set(THRESHOLD.plusSeconds(60));
-
-        Thread.sleep(1500);
-
         assertTrue(GATEWAY.requests(CHARGE_STATUS).isEmpty());
     }
 
